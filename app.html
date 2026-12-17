@@ -12926,7 +12926,7 @@ function _browserNominatimPlaces() {
   }));
   return _browserNominatimPlaces.apply(this, arguments);
 }
-// V1.14.39 (17/12/2026): Nearby dal TELEFONO con Photon (OpenStreetMap). Photon blocca le richieste dai server Cloudflare (HTTP 521),
+// V1.14.41 (17/12/2026): Nearby dal TELEFONO con Photon (OpenStreetMap). Photon blocca le richieste dai server Cloudflare (HTTP 521),
 // dal telefono invece risponde. Il Worker resta come riserva.
 var PHONE_PHOTON_URL = "https://photon.komoot.io/reverse";
 var PHONE_PHOTON_TAGS = {
@@ -12971,8 +12971,13 @@ async function phonePhotonPlaces(lat, lng, types, radiusM) {
   var ctrl = new AbortController();
   var timer = setTimeout(function () { ctrl.abort(); }, 12000);
   try {
-    var res = await fetch(PHONE_PHOTON_URL + "?" + params.toString(), { signal: ctrl.signal });
-    if (!res.ok) throw new Error("HTTP " + res.status);
+    var res = null;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try { res = await fetch(PHONE_PHOTON_URL + "?" + params.toString(), { signal: ctrl.signal }); } catch (e) { res = null; }
+      if (res && res.ok) break;
+      await new Promise(function (r) { setTimeout(r, 600 * (attempt + 1)); });
+    }
+    if (!res || !res.ok) throw new Error("photon down");
     var json = await res.json();
     var out = [];
     (json.features || []).forEach(function (f) {
@@ -13001,6 +13006,14 @@ async function phonePhotonPlaces(lat, lng, types, radiusM) {
     return out.slice(0, 20).map(function (p) { delete p._km; return p; });
   } finally { clearTimeout(timer); }
 }
+async function nearbyPhoneFirst(url, coords, types, radius) {
+  try {
+    var data = await phonePhotonPlaces(coords.lat, coords.lng, types, radius);
+    return new Response(JSON.stringify({ success: true, data: data, source: "photon-phone" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  } catch (_) {}
+  return nearbyFetchRetry(url);
+}
+
 // V1.14.40 (17/12/2026): se Photon dal telefono non risponde, Nominatim (OpenStreetMap) dal telefono, poi il Worker.
 var PHONE_NOMINATIM_WORDS = {
   restaurant: "restaurant", cafe: "cafe", supermarket: "supermarket", museum: "museum",
@@ -13017,12 +13030,14 @@ async function phoneNominatimPlaces(lat, lng, types, radiusM) {
   var dLat = rM / 111000, dLng = rM / (111000 * Math.cos(lat * Math.PI / 180));
   var viewbox = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map(function (n) { return n.toFixed(5); }).join(",");
   var out = [], seen = {}, anyOk = false;
-  var list = (types || []).filter(function (t) { return PHONE_NOMINATIM_WORDS[t]; }).slice(0, 4);
+  var list = (types || []).filter(function (t) { return PHONE_NOMINATIM_WORDS[t]; }).slice(0, 2);
   for (var i = 0; i < list.length; i++) {
     var t = list[i];
+    if (i > 0) await new Promise(function (r) { setTimeout(r, 1100); });
     try {
       var p = new URLSearchParams({ format: "jsonv2", q: PHONE_NOMINATIM_WORDS[t], viewbox: viewbox, bounded: "1", limit: "20", "accept-language": "en" });
       var res = await fetch("https://nominatim.openstreetmap.org/search?" + p.toString());
+      if (res.status === 429) { await new Promise(function (r) { setTimeout(r, 1500); }); res = await fetch("https://nominatim.openstreetmap.org/search?" + p.toString()); }
       if (!res.ok) continue;
       var arr = await res.json();
       anyOk = true;
