@@ -16,7 +16,7 @@
   if (String(document.referrer || "").indexOf("android-app://" + PKG) === 0) { ok = true; remember(); }
   // Test Worker only: unlock with #sblocca-687 to test the full app in Chrome.
   var host = location.hostname;
-  var isTest = host.indexOf("687italy-test.") === 0 || host === "localhost" || host === "127.0.0.1";
+  var isTest = host.indexOf("687italy-test.") === 0 || host === "localhost" || host === "127.0.0.1" || location.pathname.indexOf("/app-test-") === 0;
   if (isTest && location.hash === "#sblocca-687") { ok = true; remember(); }
   if (isTest && location.hash === "#blocca-687") { ok = false; try { localStorage.removeItem(KEY); } catch (e) {} }
   if (isTest) {
