@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 687 Italy V1.14.41 — Nearby/NOW from the phone (Photon x3 -> Nominatim -> Worker); V1.14.38 — BUILD (precompiled, no in-browser Babel). Do not edit: edit 687_italy_V1.14.37_SORGENTE.html and rebuild. -->
+<!-- 687 Italy V1.14.42 TEST — fix: il risultato di Translate non viene ritradotto in inglese dal livello UI; V1.14.41 — Nearby/NOW from the phone (Photon x3 -> Nominatim -> Worker); V1.14.38 — BUILD (precompiled, no in-browser Babel). Do not edit: edit 687_italy_V1.14.37_SORGENTE.html and rebuild. -->
 <html lang="en">
 <head>
 <script id="gate-687">
@@ -14479,7 +14479,8 @@ function LiveTranslator() {
   }, error), translated && React.createElement("div", {
     className: "translation-result"
   }, React.createElement("div", {
-    className: "translation-text"
+    className: "translation-text",
+    "data-no-ui-translate": "1"
   }, translated), detectedLang && React.createElement("div", {
     className: "translation-meta"
   }, "Detected: ", detectedLang.toUpperCase(), " \u2192 Italian"), "speechSynthesis" in window && React.createElement("button", {
@@ -26201,6 +26202,7 @@ function localizeFullAppDOM(lang) {
   nodes.forEach(function (node) {
     var parent = node.parentElement;
     if (!parent || ["SCRIPT", "STYLE", "TEXTAREA", "OPTION"].includes(parent.tagName) && parent.tagName === "TEXTAREA") return;
+    if (parent.closest && parent.closest("[data-no-ui-translate]")) return;
     var next = translateGlobalUiString(node.nodeValue, lang);
     if (next !== node.nodeValue) node.nodeValue = next;
   });
